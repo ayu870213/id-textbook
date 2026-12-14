@@ -1,0 +1,32 @@
+name: 자동 갱신 유지
+
+# 공개 저장소는 60일 동안 커밋이 없으면 GitHub가 정기 작업("사이트 갱신")을 끈다 (2026-12-08에 꺼짐).
+# 매주 한 번 마지막 커밋 날짜를 보고, 45일이 넘었으면 빈 커밋을 하나 올려 60일 카운트를 초기화한다.
+# 이 커밋은 GITHUB_TOKEN으로 올리므로 "사이트 갱신"을 다시 돌리지 않는다.
+
+on:
+  schedule:
+    - cron: '17 0 * * 1'   # 매주 월요일 00:17 UTC (09:17 KST)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  keepalive:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: 마지막 커밋이 45일 넘었으면 빈 커밋
+        run: |
+          last=$(git log -1 --format=%ct)
+          days=$(( ( $(date +%s) - last ) / 86400 ))
+          echo "마지막 커밋: ${days}일 전"
+          if [ "$days" -lt 45 ]; then
+            echo "45일 미만 — 할 일 없음"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898769+github-actions[bot]@users.noreply.github.com"
+          git commit --allow-empty -m "자동 갱신 유지 (마지막 커밋 ${days}일 전)"
+          git push
